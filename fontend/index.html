@@ -1,0 +1,1350 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Smart NID Demo - Admin / Substation / User</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.2.0/crypto-js.min.js"></script>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #f5f7fb;
+      margin: 0;
+      padding: 0;
+    }
+    header {
+      background: #1f2937;
+      color: #fff;
+      padding: 12px 20px;
+    }
+    header h1 {
+      margin: 0;
+      font-size: 20px;
+    }
+    .container {
+      max-width: 1150px;
+      margin: 20px auto;
+      background: #fff;
+      border-radius: 8px;
+      padding: 20px 24px;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.08);
+    }
+    h2 { margin-top: 0; color: #111827; }
+    h3 { margin-top: 18px; margin-bottom: 8px; }
+    label {
+      display: block;
+      margin-top: 8px;
+      font-size: 14px;
+    }
+    input, select, textarea {
+      width: 100%;
+      padding: 8px;
+      margin-top: 4px;
+      box-sizing: border-box;
+      border-radius: 4px;
+      border: 1px solid #d1d5db;
+      font-size: 14px;
+    }
+    input[readonly] {
+      background: #f3f4f6;
+    }
+    button {
+      margin-top: 10px;
+      padding: 8px 16px;
+      border-radius: 4px;
+      border: none;
+      cursor: pointer;
+      background: #2563eb;
+      color: #fff;
+      font-size: 14px;
+    }
+    button.secondary { background: #6b7280; }
+    button.danger { background: #dc2626; }
+    .row {
+      display: flex;
+      gap: 16px;
+      flex-wrap: wrap;
+      margin-top: 12px;
+    }
+    .col-half { flex: 1 1 48%; }
+    .hidden { display: none; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 10px;
+      font-size: 13px;
+    }
+    th, td {
+      border: 1px solid #e5e7eb;
+      padding: 6px 8px;
+      text-align: left;
+      vertical-align: top;
+    }
+    th { background: #f3f4f6; }
+    .tag {
+      display: inline-block;
+      padding: 2px 6px;
+      border-radius: 999px;
+      font-size: 11px;
+      background: #e5e7eb;
+    }
+    .tag.pending { background: #facc15; }
+    .tag.approved { background: #22c55e; color:#fff; }
+    .tag.rejected { background: #ef4444; color:#fff; }
+    .tag.info { background: #93c5fd; }
+    .notice {
+      margin-top: 10px;
+      padding: 8px;
+      border-radius: 4px;
+      background: #ecfdf3;
+      border: 1px solid #bbf7d0;
+      font-size: 13px;
+    }
+    .error {
+      background: #fef2f2;
+      border-color: #fecaca;
+    }
+    .small {
+      font-size: 12px;
+      color: #6b7280;
+    }
+    .top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .card {
+      border: 1px solid #e5e7eb;
+      border-radius: 6px;
+      padding: 10px 12px;
+      margin-top: 8px;
+      background: #f9fafb;
+      font-size: 13px;
+    }
+    .two-col {
+      display: grid;
+      grid-template-columns: 1.2fr 1.2fr 0.6fr;
+      gap: 10px;
+      align-items: center;
+      margin-top: 6px;
+    }
+    .field-label {
+      font-weight: bold;
+      font-size: 13px;
+    }
+    pre {
+      white-space: pre-wrap;
+      word-wrap: break-word;
+      font-size: 11px;
+      background: #111827;
+      color: #e5e7eb;
+      padding: 6px;
+      border-radius: 4px;
+      max-height: 200px;
+      overflow-y: auto;
+    }
+  </style>
+</head>
+<body>
+<header>
+  <div class="top-bar">
+    <h1>Smart NID Demo (Admin / Substation / User)</h1>
+    <div id="currentUserInfo" class="small"></div>
+  </div>
+</header>
+
+<!-- Login -->
+<div class="container" id="loginSection">
+  <h2>Login</h2>
+  <p class="small">
+    প্রথমে <b>admin / admin</b> দিয়ে লগইন করো। তারপর substation ইউজার তৈরি করে citizen enrollment আর update flow টেস্ট করতে পারো।
+  </p>
+  <label>Username</label>
+  <input type="text" id="loginUsername" placeholder="admin বা sub-1 বা মোবাইল নম্বর" />
+  <label>Password</label>
+  <input type="password" id="loginPassword" placeholder="password" />
+  <button onclick="handleLogin()">Login</button>
+  <div id="loginMsg" class="notice error hidden"></div>
+</div>
+
+<!-- Admin Dashboard -->
+<div class="container hidden" id="adminSection">
+  <div class="top-bar">
+    <h2>Admin Dashboard (Central)</h2>
+    <button class="secondary" onclick="logout()">Logout</button>
+  </div>
+
+  <!-- 1. Create Substation -->
+  <h3>1. Create Substation Account</h3>
+  <div class="row">
+    <div class="col-half">
+      <label>Substation Username (e.g. sub-1)</label>
+      <input type="text" id="subUsername" />
+    </div>
+    <div class="col-half">
+      <label>Substation Password</label>
+      <input type="password" id="subPassword" />
+    </div>
+  </div>
+  <button onclick="createSubstation()">Create Substation</button>
+  <div id="subCreateMsg" class="notice hidden"></div>
+
+  <!-- 2. Substation list -->
+  <h3 style="margin-top:24px;">2. Existing Substations</h3>
+  <table id="substationTable">
+    <thead>
+      <tr>
+        <th>Username</th>
+        <th>Created At</th>
+      </tr>
+    </thead>
+    <tbody></tbody>
+  </table>
+
+  <!-- 3. Pending citizen accounts -->
+  <h3 style="margin-top:24px;">3. Pending Citizen Accounts</h3>
+  <table id="pendingTable">
+    <thead>
+      <tr>
+        <th>ID</th>
+        <th>Mobile</th>
+        <th>Created By</th>
+        <th>Status</th>
+        <th>Actions</th>
+      </tr>
+    </thead>
+    <tbody></tbody>
+  </table>
+  <div id="adminDetailsArea" class="card hidden"></div>
+
+  <!-- 4. Registered citizens -->
+  <h3 style="margin-top:24px;">4. Registered Citizens (User List)</h3>
+  <div class="card">
+    <p class="small">
+      User খুঁজতে পারো দুইভাবে:
+      <br/>১) শুধু Mobile নম্বর (যেটা তার ID) দিয়ে
+      <br/>২) Name + Father's Name + Mother's Name দিয়ে
+    </p>
+    <div class="row">
+      <div class="col-half">
+        <label>Search by Mobile</label>
+        <input type="text" id="searchMobile" placeholder="01XXXXXXXXX" />
+      </div>
+      <div class="col-half">
+        <label>Name</label>
+        <input type="text" id="searchName" placeholder="Citizen name" />
+        <label class="small">Father's Name</label>
+        <input type="text" id="searchFather" placeholder="Father name" />
+        <label class="small">Mother's Name</label>
+        <input type="text" id="searchMother" placeholder="Mother name" />
+      </div>
+    </div>
+    <button onclick="searchCitizenList()">Search</button>
+    <button class="secondary" onclick="resetCitizenSearch()">Reset</button>
+  </div>
+  <table id="userListTable">
+    <thead>
+      <tr>
+        <th>Citizen ID</th>
+        <th>Mobile</th>
+        <th>Name</th>
+        <th>Father</th>
+        <th>Mother</th>
+        <th>Actions</th>
+      </tr>
+    </thead>
+    <tbody></tbody>
+  </table>
+
+  <!-- 5. Update requests -->
+  <h3 style="margin-top:24px;">5. Update Requests (Running)</h3>
+  <table id="updateTable">
+    <thead>
+      <tr>
+        <th>Req ID</th>
+        <th>Citizen Mobile</th>
+        <th>Category</th>
+        <th>Status</th>
+        <th>Last Updated</th>
+        <th>Actions</th>
+      </tr>
+    </thead>
+    <tbody></tbody>
+  </table>
+  <div id="adminUpdateDetailsArea" class="card hidden"></div>
+</div>
+
+<!-- Substation Dashboard -->
+<div class="container hidden" id="substationSection">
+  <div class="top-bar">
+    <h2>Substation Panel</h2>
+    <button class="secondary" onclick="logout()">Logout</button>
+  </div>
+
+  <h3>1. New Citizen Registration</h3>
+  <p class="small">
+    এখানে First/Last name, DOB, Father, Mother, Mobile, Address নেওয়া হচ্ছে। ডাটা AES দিয়ে encrypt হয়ে admin approval এর জন্য যাবে।
+  </p>
+  <div class="row">
+    <div class="col-half">
+      <label>First Name</label>
+      <input type="text" id="citFirstName" />
+    </div>
+    <div class="col-half">
+      <label>Last Name</label>
+      <input type="text" id="citLastName" />
+    </div>
+  </div>
+  <div class="row">
+    <div class="col-half">
+      <label>Date of Birth</label>
+      <input type="date" id="citDob" />
+    </div>
+    <div class="col-half">
+      <label>Father's Name</label>
+      <input type="text" id="citFather" />
+    </div>
+  </div>
+  <div class="row">
+    <div class="col-half">
+      <label>Mother's Name</label>
+      <input type="text" id="citMother" />
+    </div>
+    <div class="col-half">
+      <label>Mobile Number</label>
+      <input type="text" id="citMobile" placeholder="01XXXXXXXXX" />
+    </div>
+  </div>
+  <div class="row">
+    <div class="col-half">
+      <label>Address</label>
+      <input type="text" id="citAddress" />
+    </div>
+  </div>
+  <button onclick="submitCitizen()">Submit Citizen</button>
+  <div id="subCitizenMsg" class="notice hidden"></div>
+
+  <h3 style="margin-top:24px;">2. My Submissions</h3>
+  <table id="myCitizenTable">
+    <thead>
+      <tr>
+        <th>ID</th>
+        <th>Mobile</th>
+        <th>Status</th>
+      </tr>
+    </thead>
+    <tbody></tbody>
+  </table>
+
+  <h3 style="margin-top:24px;">3. Update Investigations Assigned to Me</h3>
+  <table id="subUpdateTable">
+    <thead>
+      <tr>
+        <th>Req ID</th>
+        <th>Citizen Mobile</th>
+        <th>Fields</th>
+        <th>Status</th>
+        <th>Action</th>
+      </tr>
+    </thead>
+    <tbody></tbody>
+  </table>
+  <div id="subUpdateDetailsArea" class="card hidden"></div>
+</div>
+
+<!-- User (Citizen) Dashboard -->
+<div class="container hidden" id="userSection">
+  <div class="top-bar">
+    <h2>User Panel (Citizen)</h2>
+    <button class="secondary" onclick="logout()">Logout</button>
+  </div>
+
+  <div id="userInfoArea" class="card"></div>
+  <div id="userGlobalMsg" class="notice hidden"></div>
+
+  <h3 style="margin-top:18px;">Request Data Update</h3>
+  <button onclick="renderUpdateForm()">Request Update</button>
+  <div id="userUpdateForm" class="card hidden"></div>
+  <div id="userUpdateMsg" class="notice hidden"></div>
+
+  <h3 style="margin-top:18px;">My Update Requests</h3>
+  <table id="userUpdateTable">
+    <thead>
+      <tr>
+        <th>Req ID</th>
+        <th>Fields</th>
+        <th>Category</th>
+        <th>Status / Message</th>
+      </tr>
+    </thead>
+    <tbody></tbody>
+  </table>
+</div>
+
+<script>
+  const AES_KEY = "smart-nid-demo-secret-key-2025";
+
+  const UPDATABLE_FIELDS = [
+    { key: "firstName", label: "First Name" },
+    { key: "lastName", label: "Last Name" },
+    { key: "dob", label: "Date of Birth" },
+    { key: "father", label: "Father's Name" },
+    { key: "mother", label: "Mother's Name" },
+    { key: "mobile", label: "Mobile Number" },
+    { key: "address", label: "Address" }
+  ];
+
+  let users = [];
+  let citizens = [];
+  let updateRequests = [];
+  let updateHistory = [];
+
+  // toggle helpers
+  let currentCitizenViewId = null;
+  let currentUpdateViewId = null;
+  let currentSubUpdateViewId = null;
+
+  function loadData() {
+    const u = localStorage.getItem("smartnid_users");
+    const c = localStorage.getItem("smartnid_citizens");
+    const ur = localStorage.getItem("smartnid_updates");
+    const uh = localStorage.getItem("smartnid_update_history");
+
+    if (u) {
+      users = JSON.parse(u);
+    } else {
+      users = [
+        { id: "admin", password: "admin", role: "admin", createdAt: new Date().toISOString() }
+      ];
+    }
+
+    citizens = c ? JSON.parse(c) : [];
+    updateRequests = ur ? JSON.parse(ur) : [];
+    updateHistory = uh ? JSON.parse(uh) : [];
+
+    saveData();
+  }
+
+  function saveData() {
+    localStorage.setItem("smartnid_users", JSON.stringify(users));
+    localStorage.setItem("smartnid_citizens", JSON.stringify(citizens));
+    localStorage.setItem("smartnid_updates", JSON.stringify(updateRequests));
+    localStorage.setItem("smartnid_update_history", JSON.stringify(updateHistory));
+  }
+
+  loadData();
+
+  let currentUser = null;
+
+  function showSection(id) {
+    ["loginSection","adminSection","substationSection","userSection"].forEach(s => {
+      document.getElementById(s).classList.add("hidden");
+    });
+    document.getElementById(id).classList.remove("hidden");
+  }
+
+  function updateCurrentUserInfo() {
+    const el = document.getElementById("currentUserInfo");
+    if (!currentUser) el.textContent = "";
+    else el.textContent = `Logged in as: ${currentUser.id} (${currentUser.role})`;
+  }
+
+  function handleLogin() {
+    const u = document.getElementById("loginUsername").value.trim();
+    const p = document.getElementById("loginPassword").value.trim();
+    const msg = document.getElementById("loginMsg");
+    msg.classList.add("hidden");
+
+    const found = users.find(x => x.id === u && x.password === p);
+    if (!found) {
+      msg.textContent = "Invalid username or password.";
+      msg.classList.remove("hidden");
+      return;
+    }
+    currentUser = found;
+    updateCurrentUserInfo();
+
+    if (found.role === "admin") {
+      showSection("adminSection");
+      renderSubstations();
+      renderPendingCitizens();
+      renderUserList();
+      renderUpdateRequestsAdmin();
+    } else if (found.role === "substation") {
+      showSection("substationSection");
+      renderMyCitizens();
+      renderSubstationUpdates();
+    } else if (found.role === "citizen") {
+      showSection("userSection");
+      renderCurrentCitizenView();
+      renderUserUpdates();
+    }
+  }
+
+  function logout() {
+    currentUser = null;
+    updateCurrentUserInfo();
+    showSection("loginSection");
+  }
+
+  function decryptCitizen(c) {
+    try {
+      const bytes = CryptoJS.AES.decrypt(c.encrypted, AES_KEY);
+      const plain = bytes.toString(CryptoJS.enc.Utf8);
+      return JSON.parse(plain);
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function renderStatusTag(status) {
+    let cls = "tag ";
+    if ([
+      "PENDING","ADMIN_PENDING_SIMPLE","ADMIN_PENDING_COMPLEX",
+      "SENT_TO_SUBSTATION","SUB_APPROVED"
+    ].includes(status)) cls += "pending";
+    else if (["APPROVED","ADMIN_FINAL_APPROVED"].includes(status)) cls += "approved";
+    else if (["REJECTED","SUB_REJECTED","ADMIN_FINAL_REJECTED"].includes(status)) cls += "rejected";
+    else cls += "info";
+    return `<span class="${cls}">${status}</span>`;
+  }
+
+  // ---------- Admin: substation list ----------
+  function renderSubstations() {
+    const tbody = document.querySelector("#substationTable tbody");
+    if (!tbody) return;
+    tbody.innerHTML = "";
+    users
+      .filter(u => u.role === "substation")
+      .forEach(u => {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td>${u.id}</td>
+          <td>${new Date(u.createdAt).toLocaleString()}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+  }
+
+  function createSubstation() {
+    const un = document.getElementById("subUsername").value.trim();
+    const pw = document.getElementById("subPassword").value.trim();
+    const msg = document.getElementById("subCreateMsg");
+    msg.classList.add("hidden");
+
+    if (!un || !pw) {
+      msg.textContent = "Username এবং Password দুইটাই লাগবে।";
+      msg.classList.remove("hidden");
+      return;
+    }
+
+    if (users.find(u => u.id === un)) {
+      msg.textContent = "এই username আগে থেকেই আছে।";
+      msg.classList.remove("hidden");
+      return;
+    }
+
+    users.push({ id: un, password: pw, role: "substation", createdAt: new Date().toISOString() });
+    saveData();
+
+    msg.textContent = "Substation account তৈরি হয়েছে।";
+    msg.classList.remove("hidden");
+    document.getElementById("subUsername").value = "";
+    document.getElementById("subPassword").value = "";
+    renderSubstations();
+  }
+
+  // ---------- Substation: new citizen ----------
+  function submitCitizen() {
+    if (!currentUser || currentUser.role !== "substation") return;
+    const firstName = document.getElementById("citFirstName").value.trim();
+    const lastName  = document.getElementById("citLastName").value.trim();
+    const dob       = document.getElementById("citDob").value.trim();
+    const father    = document.getElementById("citFather").value.trim();
+    const mother    = document.getElementById("citMother").value.trim();
+    const mobile    = document.getElementById("citMobile").value.trim();
+    const address   = document.getElementById("citAddress").value.trim();
+    const msg = document.getElementById("subCitizenMsg");
+    msg.classList.add("hidden");
+
+    if (!firstName || !lastName || !dob || !father || !mother || !mobile || !address) {
+      msg.textContent = "সবগুলো ফিল্ড পূরণ করুন।";
+      msg.classList.remove("hidden");
+      return;
+    }
+    if (!/^01\d{9}$/.test(mobile)) {
+      msg.textContent = "মোবাইল নম্বর ১১ ডিজিট ও 01 দিয়ে শুরু হতে হবে।";
+      msg.classList.remove("hidden");
+      return;
+    }
+
+    const plain = { firstName, lastName, dob, father, mother, mobile, address };
+    const cipher = CryptoJS.AES.encrypt(JSON.stringify(plain), AES_KEY).toString();
+    const newId = "C-" + (citizens.length + 1).toString().padStart(4, "0");
+
+    citizens.push({
+      id: newId,
+      encrypted: cipher,
+      status: "PENDING",
+      createdBy: currentUser.id,
+      username: null,
+      password: null,
+      createdAt: new Date().toISOString()
+    });
+    saveData();
+
+    msg.textContent = "Citizen data submitted (encrypted) & pending for admin approval.";
+    msg.classList.remove("hidden");
+
+    document.getElementById("citFirstName").value = "";
+    document.getElementById("citLastName").value = "";
+    document.getElementById("citDob").value = "";
+    document.getElementById("citFather").value = "";
+    document.getElementById("citMother").value = "";
+    document.getElementById("citMobile").value = "";
+    document.getElementById("citAddress").value = "";
+
+    renderMyCitizens();
+  }
+
+  function getMobileFromCitizen(c) {
+    const d = decryptCitizen(c);
+    return d ? d.mobile : "-";
+  }
+
+  function renderMyCitizens() {
+    if (!currentUser || currentUser.role !== "substation") return;
+    const tbody = document.querySelector("#myCitizenTable tbody");
+    tbody.innerHTML = "";
+    citizens.filter(c => c.createdBy === currentUser.id).forEach(c => {
+      const tr = document.createElement("tr");
+      tr.innerHTML = `
+        <td>${c.id}</td>
+        <td>${getMobileFromCitizen(c)}</td>
+        <td>${renderStatusTag(c.status)}</td>
+      `;
+      tbody.appendChild(tr);
+    });
+  }
+
+  // ---------- Admin: Pending citizens ----------
+  function renderPendingCitizens() {
+    const tbody = document.querySelector("#pendingTable tbody");
+    tbody.innerHTML = "";
+    citizens
+      .filter(c => c.status !== "APPROVED") // APPROVED গুলো আর Pending টেবিলে দেখাবো না
+      .forEach(c => {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td>${c.id}</td>
+          <td>${getMobileFromCitizen(c)}</td>
+          <td>${c.createdBy}</td>
+          <td>${renderStatusTag(c.status)}</td>
+          <td><button onclick="viewCitizen('${c.id}')">View</button></td>
+        `;
+        tbody.appendChild(tr);
+      });
+  }
+
+  function renderCitizenHistoryBlock(citizenId) {
+    const records = updateHistory.filter(h => h.citizenId === citizenId);
+    if (!records.length) {
+      return `<p class="small">এই citizen-এর জন্য এখনো কোনো update history নেই।</p>`;
+    }
+    let html = `
+      <h5 style="margin-top:10px;">Update History for this Citizen</h5>
+      <table>
+        <thead>
+          <tr>
+            <th>Hist ID</th>
+            <th>Field</th>
+            <th>Old</th>
+            <th>New</th>
+            <th>Category</th>
+            <th>Updated At</th>
+          </tr>
+        </thead>
+        <tbody>
+    `;
+    records.forEach(h => {
+      html += `
+        <tr>
+          <td>${h.id}</td>
+          <td>${prettyField(h.field)}</td>
+          <td>${h.oldValue}</td>
+          <td>${h.newValue}</td>
+          <td>${h.category}</td>
+          <td>${new Date(h.updatedAt).toLocaleString()}</td>
+        </tr>
+      `;
+    });
+    html += `</tbody></table>`;
+    return html;
+  }
+
+  function viewCitizen(id) {
+    const area = document.getElementById("adminDetailsArea");
+    if (currentCitizenViewId === id && !area.classList.contains("hidden")) {
+      area.classList.add("hidden");
+      area.innerHTML = "";
+      currentCitizenViewId = null;
+      return;
+    }
+    currentCitizenViewId = id;
+
+    const c = citizens.find(x => x.id === id);
+    if (!c) return;
+    const data = decryptCitizen(c);
+    if (!data) {
+      area.innerHTML = "<b>Cannot decrypt data!</b>";
+      area.classList.remove("hidden");
+      return;
+    }
+
+    let html = `
+      <h4>Citizen Profile (${c.id})</h4>
+      <p><b>First Name:</b> ${data.firstName}</p>
+      <p><b>Last Name:</b> ${data.lastName}</p>
+      <p><b>DOB:</b> ${data.dob}</p>
+      <p><b>Father:</b> ${data.father}</p>
+      <p><b>Mother:</b> ${data.mother}</p>
+      <p><b>Mobile:</b> ${data.mobile}</p>
+      <p><b>Address:</b> ${data.address}</p>
+      <p><b>Status:</b> ${renderStatusTag(c.status)}</p>
+    `;
+
+    if (c.status === "PENDING") {
+      html += `
+        <button onclick="approveCitizen('${c.id}')">Approve</button>
+        <button class="danger" onclick="rejectCitizen('${c.id}')">Reject</button>
+      `;
+    }
+
+    html += `
+      <h5 style="margin-top:12px;">AES Encrypted Data (admin only)</h5>
+      <pre>${c.encrypted}</pre>
+      ${renderCitizenHistoryBlock(c.id)}
+    `;
+
+    area.innerHTML = html;
+    area.classList.remove("hidden");
+  }
+
+  function approveCitizen(id) {
+    const c = citizens.find(x => x.id === id);
+    if (!c) return;
+    const d = decryptCitizen(c);
+    if (!d) return;
+
+    const username = d.mobile;
+    const password = d.mobile;
+    if (!users.find(u => u.id === username)) {
+      users.push({ id: username, password: password, role: "citizen", createdAt: new Date().toISOString() });
+    }
+
+    c.status = "APPROVED";
+    c.username = username;
+    c.password = password;
+    saveData();
+    renderPendingCitizens();
+    renderUserList();
+
+    const area = document.getElementById("adminDetailsArea");
+    area.innerHTML = `
+      <h4>Citizen Profile (${c.id})</h4>
+      <p><b>First Name:</b> ${d.firstName}</p>
+      <p><b>Last Name:</b> ${d.lastName}</p>
+      <p><b>DOB:</b> ${d.dob}</p>
+      <p><b>Father:</b> ${d.father}</p>
+      <p><b>Mother:</b> ${d.mother}</p>
+      <p><b>Mobile:</b> ${d.mobile}</p>
+      <p><b>Address:</b> ${d.address}</p>
+      <p><b>Status:</b> ${renderStatusTag(c.status)}</p>
+      <div class="notice" style="margin-top:10px;">
+        Account created successfully.<br/>
+        <b>Login ID:</b> ${username} &nbsp; <b>Initial Password:</b> ${password}
+      </div>
+      <h5 style="margin-top:12px;">AES Encrypted Data After Approval (admin only)</h5>
+      <pre>${c.encrypted}</pre>
+      ${renderCitizenHistoryBlock(c.id)}
+    `;
+    area.classList.remove("hidden");
+    currentCitizenViewId = id;
+  }
+
+  function rejectCitizen(id) {
+    const c = citizens.find(x => x.id === id);
+    if (!c) return;
+    c.status = "REJECTED";
+    saveData();
+    renderPendingCitizens();
+    const area = document.getElementById("adminDetailsArea");
+    area.innerHTML += `
+      <div class="notice error" style="margin-top:10px;">
+        Citizen enrollment rejected।
+      </div>
+    `;
+    area.classList.remove("hidden");
+  }
+
+  // ---------- Admin: user list & search ----------
+  function renderUserList(filters = null) {
+    const tbody = document.querySelector("#userListTable tbody");
+    tbody.innerHTML = "";
+
+    let list = citizens.filter(c => c.status === "APPROVED");
+    if (filters) {
+      list = list.filter(c => {
+        const d = decryptCitizen(c) || {};
+        const mobile = (d.mobile || "").toLowerCase();
+        const name   = (d.firstName + " " + d.lastName).toLowerCase();
+        const father = (d.father || "").toLowerCase();
+        const mother = (d.mother || "").toLowerCase();
+
+        if (filters.mobile) {
+          return mobile.includes(filters.mobile.toLowerCase());
+        } else {
+          if (filters.name && !name.includes(filters.name.toLowerCase())) return false;
+          if (filters.father && !father.includes(filters.father.toLowerCase())) return false;
+          if (filters.mother && !mother.includes(filters.mother.toLowerCase())) return false;
+          return true;
+        }
+      });
+    }
+
+    list.forEach(c => {
+      const d = decryptCitizen(c) || {};
+      const tr = document.createElement("tr");
+      tr.innerHTML = `
+        <td>${c.id}</td>
+        <td>${d.mobile || "-"}</td>
+        <td>${(d.firstName || "") + " " + (d.lastName || "")}</td>
+        <td>${d.father || ""}</td>
+        <td>${d.mother || ""}</td>
+        <td><button onclick="viewCitizen('${c.id}')">View</button></td>
+      `;
+      tbody.appendChild(tr);
+    });
+  }
+
+  function searchCitizenList() {
+    const mobile = document.getElementById("searchMobile").value.trim();
+    const name   = document.getElementById("searchName").value.trim();
+    const father = document.getElementById("searchFather").value.trim();
+    const mother = document.getElementById("searchMother").value.trim();
+
+    if (!mobile && !name && !father && !mother) {
+      renderUserList();
+    } else if (mobile) {
+      renderUserList({ mobile });
+    } else {
+      renderUserList({ name, father, mother });
+    }
+  }
+
+  function resetCitizenSearch() {
+    document.getElementById("searchMobile").value = "";
+    document.getElementById("searchName").value = "";
+    document.getElementById("searchFather").value = "";
+    document.getElementById("searchMother").value = "";
+    renderUserList();
+  }
+
+  // ---------- User: profile ----------
+  function renderCurrentCitizenView() {
+    if (!currentUser || currentUser.role !== "citizen") return;
+    const info = document.getElementById("userInfoArea");
+    const c = citizens.find(x => x.username === currentUser.id && x.status === "APPROVED");
+    if (!c) {
+      info.innerHTML = "<b>No approved record found.</b>";
+      return;
+    }
+    const d = decryptCitizen(c);
+    if (!d) {
+      info.innerHTML = "<b>Cannot decrypt your data!</b>";
+      return;
+    }
+    info.innerHTML = `
+      <h4>My Smart NID Profile</h4>
+      <p><b>First Name:</b> ${d.firstName}</p>
+      <p><b>Last Name:</b> ${d.lastName}</p>
+      <p><b>Date of Birth:</b> ${d.dob}</p>
+      <p><b>Father's Name:</b> ${d.father}</p>
+      <p><b>Mother's Name:</b> ${d.mother}</p>
+      <p><b>Mobile:</b> ${d.mobile}</p>
+      <p><b>Address:</b> ${d.address}</p>
+      <p class="small">ডাটা AES এনক্রিপ্টেড অবস্থায় সিস্টেমে থাকে, এখানে শুধু latest আপডেট হওয়া তথ্য দেখানো হচ্ছে।</p>
+    `;
+  }
+
+  // ---------- Category / helper ----------
+  function fieldCategory(field) {
+    if (field === "mobile" || field === "address") return "SIMPLE";
+    return "COMPLEX";
+  }
+
+  function prettyField(field) {
+    const f = UPDATABLE_FIELDS.find(x => x.key === field);
+    return f ? f.label : field;
+  }
+
+  function humanUpdateStatus(s) {
+    switch (s) {
+      case "ADMIN_PENDING_SIMPLE": return "Pending at Admin (simple)";
+      case "ADMIN_PENDING_COMPLEX": return "Pending at Admin (complex)";
+      case "SENT_TO_SUBSTATION": return "Sent to Substation – please visit with documents";
+      case "SUB_APPROVED": return "Verified at Substation – waiting for Admin";
+      case "SUB_REJECTED": return "Rejected at Substation";
+      case "ADMIN_FINAL_APPROVED": return "Approved & updated";
+      case "ADMIN_FINAL_REJECTED": return "Rejected by Admin";
+      default: return s;
+    }
+  }
+
+  // ---------- User: update form ----------
+  function renderUpdateForm() {
+    if (!currentUser || currentUser.role !== "citizen") return;
+    const c = citizens.find(x => x.username === currentUser.id && x.status === "APPROVED");
+    const formDiv = document.getElementById("userUpdateForm");
+    const msg = document.getElementById("userUpdateMsg");
+    msg.classList.add("hidden");
+
+    if (!c) {
+      formDiv.innerHTML = "<b>আপনার citizen record পাওয়া যায়নি।</b>";
+      formDiv.classList.remove("hidden");
+      return;
+    }
+    const d = decryptCitizen(c);
+    if (!d) {
+      formDiv.innerHTML = "<b>ডেটা ডি–ক্রিপ্ট করা যাচ্ছে না।</b>";
+      formDiv.classList.remove("hidden");
+      return;
+    }
+
+    let html = `<p class="small">যে যে ফিল্ড আপডেট করতে চান, সেগুলোতে টিক দিয়ে নিউ ভ্যালু দিন। ডান পাশে পুরনো মান দেখানো হচ্ছে (read-only)।</p>`;
+    html += `<div style="margin-top:8px;">`;
+    UPDATABLE_FIELDS.forEach(f => {
+      html += `
+        <div class="two-col">
+          <div>
+            <label class="field-label">
+              <input type="checkbox" id="chk_${f.key}" /> ${f.label}
+            </label>
+            <input type="text" id="new_${f.key}" placeholder="New ${f.label}" />
+          </div>
+          <div>
+            <label class="small">Current ${f.label}</label>
+            <input type="text" value="${d[f.key] || ""}" readonly />
+          </div>
+          <div>
+            <span class="small">Category: ${fieldCategory(f.key)}</span>
+          </div>
+        </div>
+      `;
+    });
+    html += `</div>
+      <button onclick="submitUpdateRequest()">Submit Update Request</button>
+    `;
+    formDiv.innerHTML = html;
+    formDiv.classList.remove("hidden");
+  }
+
+  function submitUpdateRequest() {
+    if (!currentUser || currentUser.role !== "citizen") return;
+    const msg = document.getElementById("userUpdateMsg");
+    msg.classList.add("hidden");
+
+    const c = citizens.find(x => x.username === currentUser.id && x.status === "APPROVED");
+    if (!c) {
+      msg.textContent = "Citizen record পাওয়া যায়নি।";
+      msg.classList.remove("hidden");
+      return;
+    }
+    const d = decryptCitizen(c);
+    if (!d) {
+      msg.textContent = "ডেটা ডি–ক্রিপ্ট করা যাচ্ছে না।";
+      msg.classList.remove("hidden");
+      return;
+    }
+
+    const fields = [];
+    UPDATABLE_FIELDS.forEach(f => {
+      const chk = document.getElementById("chk_" + f.key);
+      const newVal = (document.getElementById("new_" + f.key).value || "").trim();
+      const oldVal = d[f.key];
+
+      if (chk && chk.checked) {
+        if (!newVal) return;
+        if (String(newVal) === String(oldVal || "")) return;
+        const cat = fieldCategory(f.key);
+        fields.push({
+          field: f.key,
+          oldValue: oldVal || "",
+          newValue: newVal,
+          category: cat
+        });
+      }
+    });
+
+    if (!fields.length) {
+      msg.textContent = "কোনো valid ফিল্ড নির্বাচন করা হয়নি, বা পুরনো আর নতুন মান একই।";
+      msg.classList.remove("hidden");
+      return;
+    }
+
+    const overallCategory = fields.some(f => f.category === "COMPLEX") ? "COMPLEX" : "SIMPLE";
+    const status = (overallCategory === "SIMPLE") ? "ADMIN_PENDING_SIMPLE" : "ADMIN_PENDING_COMPLEX";
+    const newId = "U-" + (updateRequests.length + 1).toString().padStart(4, "0");
+
+    updateRequests.push({
+      id: newId,
+      citizenId: c.id,
+      citizenUsername: currentUser.id,
+      fields: fields,
+      overallCategory: overallCategory,
+      status: status,
+      substationId: null,
+      createdAt: new Date().toISOString(),
+      updatedAt: null
+    });
+    saveData();
+
+    msg.textContent = (overallCategory === "SIMPLE")
+      ? "Update request submitted. Admin simple queue তে গেছে।"
+      : "Update request submitted. Admin complex queue তে গেছে (প্রয়োজনে substation এ পাঠাবে)।";
+    msg.classList.remove("hidden");
+
+    document.getElementById("userUpdateForm").classList.add("hidden");
+    renderUserUpdates();
+  }
+
+  function updateUserGlobalMsg() {
+    if (!currentUser || currentUser.role !== "citizen") return;
+    const box = document.getElementById("userGlobalMsg");
+    const req = updateRequests.find(
+      r => r.citizenUsername === currentUser.id && r.status === "SENT_TO_SUBSTATION"
+    );
+    if (req) {
+      box.innerHTML = `
+        আপনার <b>${req.fields.map(f => prettyField(f.field)).join(", ")}</b> আপডেট রিকোয়েস্টটি
+        <b>${req.substationId}</b> সাব-স্টেশনে পাঠানো হয়েছে তদন্তের জন্য।<br/>
+        অনুগ্রহ করে প্রয়োজনীয় ডকুমেন্টসহ সেই সাব-স্টেশনে উপস্থিত হোন।
+      `;
+      box.classList.remove("hidden");
+    } else {
+      box.classList.add("hidden");
+    }
+  }
+
+  function renderUserUpdates() {
+    if (!currentUser || currentUser.role !== "citizen") return;
+    const tbody = document.querySelector("#userUpdateTable tbody");
+    tbody.innerHTML = "";
+    updateRequests.filter(r => r.citizenUsername === currentUser.id).forEach(r => {
+      const tr = document.createElement("tr");
+      tr.innerHTML = `
+        <td>${r.id}</td>
+        <td>${r.fields.map(f => prettyField(f.field)).join(", ")}</td>
+        <td>${r.overallCategory}</td>
+        <td>${humanUpdateStatus(r.status)}</td>
+      `;
+      tbody.appendChild(tr);
+    });
+    updateUserGlobalMsg();
+  }
+
+  // ---------- Admin: update requests ----------
+  function renderUpdateRequestsAdmin() {
+    if (!currentUser || currentUser.role !== "admin") return;
+    const tbody = document.querySelector("#updateTable tbody");
+    tbody.innerHTML = "";
+    updateRequests
+      .filter(r => !["ADMIN_FINAL_APPROVED","ADMIN_FINAL_REJECTED","SUB_REJECTED"].includes(r.status))
+      .forEach(r => {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td>${r.id}</td>
+          <td>${r.citizenUsername}</td>
+          <td>${r.overallCategory}</td>
+          <td>${renderStatusTag(r.status)}</td>
+          <td>${r.updatedAt ? new Date(r.updatedAt).toLocaleString() : "-"}</td>
+          <td><button onclick="viewUpdateRequest('${r.id}')">View</button></td>
+        `;
+        tbody.appendChild(tr);
+      });
+  }
+
+  function viewUpdateRequest(id) {
+    const area = document.getElementById("adminUpdateDetailsArea");
+    if (currentUpdateViewId === id && !area.classList.contains("hidden")) {
+      area.classList.add("hidden");
+      area.innerHTML = "";
+      currentUpdateViewId = null;
+      return;
+    }
+    currentUpdateViewId = id;
+
+    const r = updateRequests.find(x => x.id === id);
+    if (!r) return;
+    const c = citizens.find(x => x.id === r.citizenId);
+    const d = c ? decryptCitizen(c) : null;
+
+    let html = `<h4>Update Request ${r.id}</h4>`;
+    html += `<p><b>Citizen Mobile:</b> ${r.citizenUsername}</p>`;
+    html += `<p><b>Overall Category:</b> ${r.overallCategory}</p>`;
+    html += `<p><b>Status:</b> ${renderStatusTag(r.status)}</p>`;
+    if (r.substationId) {
+      html += `<p><b>Assigned Substation:</b> ${r.substationId}</p>`;
+    }
+
+    html += `<h5>Fields</h5>`;
+    r.fields.forEach(f => {
+      html += `
+        <p>
+          <b>${prettyField(f.field)} (${f.category}):</b><br/>
+          Old: ${f.oldValue}<br/>
+          New: ${f.newValue}<br/>
+          Current stored: ${d ? (d[f.field] || "") : "-"}
+        </p>
+      `;
+    });
+
+    if (r.status === "ADMIN_PENDING_SIMPLE") {
+      html += `
+        <button onclick="adminApproveUpdate('${r.id}')">Approve (simple)</button>
+        <button class="danger" onclick="adminRejectUpdate('${r.id}')">Reject</button>
+      `;
+    } else if (r.status === "ADMIN_PENDING_COMPLEX") {
+      html += `
+        <button onclick="adminSendToSubstation('${r.id}')">Send to Substation</button>
+        <button class="danger" onclick="adminRejectUpdate('${r.id}')">Reject</button>
+      `;
+    } else if (r.status === "SUB_APPROVED") {
+      html += `
+        <button onclick="adminApproveUpdate('${r.id}')">Final Approve</button>
+        <button class="danger" onclick="adminRejectUpdate('${r.id}')">Final Reject</button>
+      `;
+    }
+
+    area.innerHTML = html;
+    area.classList.remove("hidden");
+  }
+
+  function applyUpdateToCitizen(r) {
+    const c = citizens.find(x => x.id === r.citizenId);
+    if (!c) return;
+    const oldPlain = decryptCitizen(c);
+    if (!oldPlain) return;
+
+    const oldEncrypted = c.encrypted;
+
+    r.fields.forEach(f => {
+      oldPlain[f.field] = f.newValue;
+    });
+
+    const newEncrypted = CryptoJS.AES.encrypt(JSON.stringify(oldPlain), AES_KEY).toString();
+    c.encrypted = newEncrypted;
+
+    r.fields.forEach(f => {
+      const histId = "H-" + (updateHistory.length + 1).toString().padStart(4, "0");
+      updateHistory.push({
+        id: histId,
+        updateRequestId: r.id,
+        citizenId: r.citizenId,
+        citizenUsername: r.citizenUsername,
+        field: f.field,
+        oldValue: f.oldValue,
+        newValue: f.newValue,
+        category: f.category,
+        oldEncrypted: oldEncrypted,
+        newEncrypted: newEncrypted,
+        adminId: currentUser ? currentUser.id : null,
+        substationId: r.substationId,
+        updatedAt: new Date().toISOString()
+      });
+    });
+  }
+
+  function buildPrintableSummary(r) {
+    const lastHist = updateHistory.filter(h => h.updateRequestId === r.id).slice(-1)[0];
+    let html = `
+      <div class="card" style="margin-top:12px;">
+        <h4>Update Summary (for screenshot / print)</h4>
+        <p><b>Citizen Mobile:</b> ${r.citizenUsername}</p>
+        <p><b>Request ID:</b> ${r.id}</p>
+        <p><b>Overall Category:</b> ${r.overallCategory}</p>
+        <h5>Fields</h5>
+    `;
+    r.fields.forEach(f => {
+      html += `
+        <p>
+          <b>${prettyField(f.field)}</b><br/>
+          Old: ${f.oldValue}<br/>
+          New: ${f.newValue}
+        </p>
+      `;
+    });
+
+    if (lastHist) {
+      html += `
+        <h5>Old AES Encrypted Blob</h5>
+        <pre>${lastHist.oldEncrypted}</pre>
+        <h5>New AES Encrypted Blob</h5>
+        <pre>${lastHist.newEncrypted}</pre>
+        <p class="small">Approved By: ${lastHist.adminId || "-"} | At: ${new Date(lastHist.updatedAt).toLocaleString()}</p>
+      `;
+    }
+    html += `
+        <p class="small">প্রয়োজন হলে ব্রাউজারের Print ব্যবহার করে এই summary প্রিন্ট / SS নিতে পারো।</p>
+      </div>
+    `;
+    return html;
+  }
+
+  function adminApproveUpdate(id) {
+    const r = updateRequests.find(x => x.id === id);
+    if (!r) return;
+
+    if (r.status === "ADMIN_PENDING_SIMPLE" || r.status === "SUB_APPROVED") {
+      applyUpdateToCitizen(r);
+      r.status = "ADMIN_FINAL_APPROVED";
+      r.updatedAt = new Date().toISOString();
+      saveData();
+      renderUpdateRequestsAdmin(); // final হলে লিস্ট থেকে বাদ
+      const area = document.getElementById("adminUpdateDetailsArea");
+      area.innerHTML = buildPrintableSummary(r);
+      area.classList.remove("hidden");
+      currentUpdateViewId = id;
+      renderUserList();
+    }
+  }
+
+  function adminRejectUpdate(id) {
+    const r = updateRequests.find(x => x.id === id);
+    if (!r) return;
+    r.status = "ADMIN_FINAL_REJECTED";
+    r.updatedAt = new Date().toISOString();
+    saveData();
+    renderUpdateRequestsAdmin(); // final হলে লিস্ট থেকে বাদ
+    const area = document.getElementById("adminUpdateDetailsArea");
+    area.innerHTML = `
+      <div class="notice error">
+        Update request rejected by admin.
+      </div>
+    `;
+    area.classList.remove("hidden");
+    currentUpdateViewId = id;
+  }
+
+  function adminSendToSubstation(id) {
+    const r = updateRequests.find(x => x.id === id);
+    if (!r) return;
+    const subs = users.filter(u => u.role === "substation");
+    if (!subs.length) {
+      alert("কোনো substation account নেই। আগে substation বানাও।");
+      return;
+    }
+    r.substationId = subs[0].id;
+    r.status = "SENT_TO_SUBSTATION";
+    r.updatedAt = new Date().toISOString();
+    saveData();
+    renderUpdateRequestsAdmin();
+    const area = document.getElementById("adminUpdateDetailsArea");
+    area.innerHTML = `
+      <div class="notice">
+        Request sent to substation (${r.substationId}) for investigation।
+      </div>
+    `;
+    area.classList.remove("hidden");
+    currentUpdateViewId = id;
+  }
+
+  // ---------- Substation: investigate ----------
+  function renderSubstationUpdates() {
+    if (!currentUser || currentUser.role !== "substation") return;
+    const tbody = document.querySelector("#subUpdateTable tbody");
+    tbody.innerHTML = "";
+    updateRequests
+      .filter(r => r.substationId === currentUser.id && r.status === "SENT_TO_SUBSTATION")
+      .forEach(r => {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td>${r.id}</td>
+          <td>${r.citizenUsername}</td>
+          <td>${r.fields.map(f => prettyField(f.field)).join(", ")}</td>
+          <td>${renderStatusTag(r.status)}</td>
+          <td><button onclick="substationViewUpdate('${r.id}')">View</button></td>
+        `;
+        tbody.appendChild(tr);
+      });
+  }
+
+  function substationViewUpdate(id) {
+    const area = document.getElementById("subUpdateDetailsArea");
+    if (currentSubUpdateViewId === id && !area.classList.contains("hidden")) {
+      area.classList.add("hidden");
+      area.innerHTML = "";
+      currentSubUpdateViewId = null;
+      return;
+    }
+    currentSubUpdateViewId = id;
+
+    const r = updateRequests.find(x => x.id === id);
+    if (!r) return;
+    const c = citizens.find(x => x.id === r.citizenId);
+    const d = c ? decryptCitizen(c) : null;
+
+    let html = `<h4>Update Request ${r.id}</h4>`;
+    html += `<p><b>Citizen Mobile:</b> ${r.citizenUsername}</p>`;
+    html += `<p><b>Status:</b> ${renderStatusTag(r.status)}</p>`;
+    html += `<p class="small">ডকুমেন্ট দেখে real world ভেরিফাই করে তারপর approve / reject করুন।</p>`;
+    html += `<h5>Fields</h5>`;
+    r.fields.forEach(f => {
+      html += `
+        <p>
+          <b>${prettyField(f.field)}</b><br/>
+          Old (at request time): ${f.oldValue}<br/>
+          New (requested): ${f.newValue}<br/>
+          Current stored: ${d ? (d[f.field] || "") : "-"}
+        </p>
+      `;
+    });
+    html += `
+      <button onclick="substationApproveUpdate('${r.id}')">Approve (Verified)</button>
+      <button class="danger" onclick="substationRejectUpdate('${r.id}')">Reject</button>
+    `;
+    area.innerHTML = html;
+    area.classList.remove("hidden");
+  }
+
+  function substationApproveUpdate(id) {
+    const r = updateRequests.find(x => x.id === id);
+    if (!r) return;
+    r.status = "SUB_APPROVED";
+    r.updatedAt = new Date().toISOString();
+    saveData();
+    renderSubstationUpdates();
+    const area = document.getElementById("subUpdateDetailsArea");
+    area.innerHTML += `
+      <div class="notice" style="margin-top:10px;">
+        Verified at substation. এখন admin final approve/reject করবে।
+      </div>
+    `;
+  }
+
+  function substationRejectUpdate(id) {
+    const r = updateRequests.find(x => x.id === id);
+    if (!r) return;
+    r.status = "SUB_REJECTED";
+    r.updatedAt = new Date().toISOString();
+    saveData();
+    renderSubstationUpdates();
+    const area = document.getElementById("subUpdateDetailsArea");
+    area.innerHTML += `
+      <div class="notice error" style="margin-top:10px;">
+        Request rejected at substation.
+      </div>
+    `;
+  }
+</script>
+</body>
+</html>
